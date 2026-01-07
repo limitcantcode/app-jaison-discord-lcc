@@ -83,43 +83,55 @@ class DiscordBot(discord.Client):
         if self.application_id == message.author.id:
             return
 
-        # Generate response
         user = message.author.display_name or message.author.global_name
         content = message.content
         logging.debug(f"Message by user {user}: {content}")
-        
-        await message.channel.typing()
+
+        # Logic: Should we use voice? 
+        # Must be in VC AND preference must be True
+        in_voice_channel = self.vc is not None and self.vc.is_connected()
+        use_voice_response = in_voice_channel and self.config.prefer_voice_response
+
+        # Only show typing indicator if we're responding via text
+        if not use_voice_response:
+            await message.channel.typing()
+
+        # Log context to API
         response = requests.post(
-            self.config.jaison_api_endpoint+'/api/context/conversation/text',
-            headers={"Content-type":"application/json"},
+            self.config.jaison_api_endpoint + '/api/context/conversation/text',
+            headers={"Content-type": "application/json"},
             json={
                 "user": user,
                 "timestamp": get_current_time(),
                 "content": content
             }
         ).json()
+
         if response['status'] != 200:
             reply = f"Failed to start a text message: {response['status']} {response['message']}"
             logging.error(reply)
             await self.send_text_to_channel(message.channel, reply)
             return
-        
+
+        # Request response generation
         response = requests.post(
-            self.config.jaison_api_endpoint+'/api/response',
-            headers={"Content-type":"application/json"},
+            self.config.jaison_api_endpoint + '/api/response',
+            headers={"Content-type": "application/json"},
             json={
-                "include_audio": False
+                "include_audio": use_voice_response  # Dynamic based on logic above
             }
         ).json()
+
         if response['status'] != 200:
             reply = f"Failed to start a texting response job: {response['status']} {response['message']}"
             logging.error(reply)
             await self.send_text_to_channel(message.channel, reply)
             return
 
+        # Add job to queue
         self._add_text_job(
             response['response']['job_id'],
-            output_text=True,
+            output_text=not use_voice_response,  # Text output only if NOT using voice
             text_channel=message.channel
         )
 

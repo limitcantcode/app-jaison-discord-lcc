@@ -9,6 +9,7 @@ class Config():
         self.jaison_ws_endpoint = self.config['jaison-ws-endpoint']
         self.opus_filepath = self.config['opus-filepath']
         self.idle_interval = self.config['idle-interval']
+        self.prefer_voice_response = self.config.get('prefer-voice-response', False)
         assert(self.jaison_api_endpoint is not None)
         assert(self.jaison_ws_endpoint is not None)
         assert(self.idle_interval >= 0)
